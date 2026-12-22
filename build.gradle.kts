@@ -1,0 +1,30 @@
+plugins {
+    id("com.android.application") version "8.7.3"
+    id("org.jetbrains.kotlin.android") version "2.0.21"
+}
+android {
+    namespace = "app.repeatreader"
+    compileSdk = 35
+    defaultConfig {
+        applicationId = "app.repeatreader"
+        minSdk = 30
+        targetSdk = 35
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionName = "1.$versionCode"
+    }
+    signingConfigs {
+        create("fixed") {
+            storeFile = file("app.keystore")
+            storePassword = "android"
+            keyAlias = "app"
+            keyPassword = "android"
+        }
+    }
+    buildTypes { release { signingConfig = signingConfigs.getByName("fixed") } }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+    lint { checkReleaseBuilds = false }
+}
