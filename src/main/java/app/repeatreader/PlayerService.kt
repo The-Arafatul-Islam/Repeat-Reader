@@ -35,6 +35,8 @@ class PlayerService : Service() {
     private var gapEnd = 0L
     private var gapLeft = 0L
     private var paused = false
+    private var speed = 1f
+    private var pitch = 1f
     private var generating = false
     private var inGap = false
     private lateinit var session: MediaSession
@@ -78,9 +80,11 @@ class PlayerService : Service() {
         val voice = i.getStringExtra("voice").orEmpty()
         total = i.getIntExtra("count", 0)
         gapMs = i.getLongExtra("gap", 0)
+        speed = i.getFloatExtra("speed", 1f)
+        pitch = i.getFloatExtra("pitch", 1f)
         done = 0
         update("Generating...")
-        val newKey = "$engine|$voice|$text"
+        val newKey = "$engine|$voice|$speed|$pitch|$text"
         if (newKey == key && file.length() > 44) return load()
         key = ""
         file.delete()
@@ -102,6 +106,8 @@ class PlayerService : Service() {
                 ?: return finish("Error: voice pawa jay ni")
             t.voice = v
         }
+        t.setSpeechRate(speed)
+        t.setPitch(pitch)
         t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) {}
             override fun onDone(id: String?) {
