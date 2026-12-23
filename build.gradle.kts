@@ -10,7 +10,7 @@ android {
         minSdk = 30
         targetSdk = 35
         versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
-        versionName = "1.$versionCode"
+        versionName = "1.0.$versionCode"
     }
     signingConfigs {
         create("fixed") {
