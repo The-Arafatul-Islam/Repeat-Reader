@@ -165,7 +165,7 @@ class MainActivity : Base() {
         val letters = core.filter { it.isLetterOrDigit() }.toList().joinToString(", ")
         if (letters.isEmpty()) word
         else letters + tail.ifEmpty { "," } + " " + word + (if (word.endsWith(".")) "" else ".")
-    }.let { if (it.isEmpty()) it else ".$it" }
+    }.let { if (it.isEmpty()) it else ",$it" }
 
     private fun spellDialog() {
         val input = EditText(this).apply { hint = "Example: Hello World"; minLines = 3; gravity = Gravity.TOP }
