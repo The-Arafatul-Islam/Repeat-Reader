@@ -177,8 +177,9 @@ class MainActivity : Base() {
             .setPositiveButton("Done") { _, _ ->
                 val result = spell(input.text.toString())
                 if (result.isNotEmpty()) {
-                    val old = text.text.toString().trimEnd()
-                    text.setText(if (old.isEmpty()) result else "$old $result")
+                    val old = text.text.toString()
+                    val gap = if (old.isEmpty() || old.last().isWhitespace()) "" else " "
+                    text.setText(old + gap + result)
                     text.setSelection(text.length())
                 }
             }.show()
