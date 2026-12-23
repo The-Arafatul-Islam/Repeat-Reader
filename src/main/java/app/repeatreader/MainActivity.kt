@@ -1,21 +1,103 @@
 package app.repeatreader
 
-import android.app.Activity
+import android.app.*
 import android.content.Intent
-import android.os.Bundle
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Bundle
+import android.speech.tts.TextToSpeech
 import android.text.Editable
 import android.text.InputType
 import android.text.TextWatcher
-import java.util.Locale
-import android.speech.tts.TextToSpeech
 import android.view.*
 import android.widget.*
+import java.util.Locale
 
-class MainActivity : Activity() {
+open class Base : Activity() {
+    protected val prefs by lazy { getSharedPreferences("s", MODE_PRIVATE) }
+    protected var dark = false
+    private var mode = 0
+    protected fun c(light: String, night: String) = Color.parseColor(if (dark) night else light)
+    protected val teal get() = c("#00796B", "#4DB6AC")
+    protected val onTeal get() = c("#FFFFFF", "#003731")
+    protected val bg get() = c("#F5FAF9", "#0E1514")
+    protected val surface get() = c("#E6F2F0", "#1A2422")
+    protected val ink get() = c("#171D1C", "#DDE4E2")
+
+    override fun onCreate(state: Bundle?) {
+        mode = prefs.getInt("theme", 0)
+        val system = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        dark = if (mode == 0) system else mode == 2
+        setTheme(if (dark) android.R.style.Theme_DeviceDefault else android.R.style.Theme_DeviceDefault_Light)
+        super.onCreate(state)
+        requestWindowFeature(Window.FEATURE_NO_TITLE)
+    }
+
+    protected fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
+    protected fun shape(color: Int, r: Int = 20) = GradientDrawable().apply { setColor(color); cornerRadius = dp(r).toFloat() }
+    protected fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+    protected fun row() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+    protected fun label(s: String, size: Float = 15f, color: Int = ink) =
+        TextView(this).apply { text = s; textSize = size; setTextColor(color); setPadding(0, dp(4), 0, dp(4)) }
+    protected fun button(s: String, run: () -> Unit) = Button(this).apply {
+        text = s
+        isAllCaps = false
+        textSize = 15f
+        stateListAnimator = null
+        minWidth = 0
+        minimumWidth = 0
+        setPadding(dp(8), 0, dp(8), 0)
+        background = shape(teal, 28)
+        setTextColor(onTeal)
+        setOnClickListener { run() }
+    }
+    protected fun card(page: LinearLayout, name: String) = column().also {
+        it.background = shape(surface)
+        it.setPadding(dp(16), dp(14), dp(16), dp(14))
+        it.addView(label(name, 14f, teal))
+        page.addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
+    }
+    protected fun show(root: View) {
+        root.setBackgroundColor(bg)
+        root.setOnApplyWindowInsetsListener { v, insets ->
+            val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
+            v.setPadding(b.left, b.top, b.right, b.bottom)
+            insets
+        }
+        setContentView(root)
+        val light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+        window.insetsController?.setSystemBarsAppearance(if (dark) 0 else light, light)
+    }
+}
+
+class AboutActivity : Base() {
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        val box = column().apply { setPadding(dp(20), dp(16), dp(20), dp(20)) }
+        fun open(url: String) {
+            runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                .onFailure { Toast.makeText(this, "No browser found", Toast.LENGTH_LONG).show() }
+        }
+        box.addView(button("← Back") { finish() }, -2, dp(44))
+        box.addView(ImageView(this).apply { setImageResource(applicationInfo.icon) }, LinearLayout.LayoutParams(-1, dp(96)).apply { topMargin = dp(16) })
+        val version = packageManager.getPackageInfo(packageName, 0).versionName
+        listOf(label("Repeat Reader", 24f), label("Version $version", 14f, teal)).forEach { it.gravity = Gravity.CENTER; box.addView(it) }
+        card(box, "About").addView(label("Repeat Reader helps you memorize study material. Type a word or sentence, turn it into audio, and listen to it on a loop as many times as you need."))
+        val credits = card(box, "Credits")
+        credits.addView(label("Arafatul Islam", 18f))
+        credits.addView(label("Vibe Coder · App Idea · Bug Hunter"))
+        credits.addView(label("https://github.com/The-Arafatul-Islam", 14f, teal).apply { setOnClickListener { open(text.toString()) } })
+        credits.addView(label("Claude (Anthropic)", 18f))
+        credits.addView(label("Code Writer"))
+        box.addView(button("Updates & Source Code on GitHub") { open("https://github.com/The-Arafatul-Islam/Repeat-Reader") }, -1, dp(52))
+        show(ScrollView(this).apply { addView(box) })
+    }
+}
+
+class MainActivity : Base() {
     private var tts: TextToSpeech? = null
     private var engines = listOf<String>()
     private var voices = listOf("")
@@ -26,33 +108,10 @@ class MainActivity : Activity() {
     private lateinit var gap: Param
     private lateinit var speed: Param
     private lateinit var pitch: Param
-    private val teal = Color.parseColor("#2E9E92")
     private lateinit var voiceBox: Spinner
     private lateinit var clear: Button
-    private val prefs by lazy { getSharedPreferences("s", MODE_PRIVATE) }
 
-    private class Param(var value: Double)
-
-    private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
-    private fun shape(color: Int) = GradientDrawable().apply { setColor(color); cornerRadius = dp(16).toFloat() }
-    private fun column() = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-    private fun row() = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
-    private fun title(s: String) = TextView(this).apply { text = s; textSize = 15f; setTextColor(teal); setPadding(0, 0, 0, dp(6)) }
-    private fun button(s: String, run: () -> Unit) = Button(this).apply {
-        text = s
-        isAllCaps = false
-        textSize = 16f
-        stateListAnimator = null
-        background = shape(teal)
-        setTextColor(Color.WHITE)
-        setOnClickListener { run() }
-    }
-    private fun card(page: LinearLayout, name: String) = column().also {
-        it.background = shape(0x18888888)
-        it.setPadding(dp(16), dp(14), dp(16), dp(14))
-        it.addView(title(name))
-        page.addView(it, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
-    }
+    private class Param(var value: Double) { var set: (Double) -> Unit = {} }
 
     private fun param(page: LinearLayout, name: String, min: Double, max: Double, step: Double, start: Double): Param {
         val box = card(page, name)
@@ -96,49 +155,78 @@ class MainActivity : Activity() {
             override fun onStartTrackingTouch(s: SeekBar?) { input.clearFocus() }
             override fun onStopTrackingTouch(s: SeekBar?) {}
         })
+        p.set = { input.setText(show(it)) }
         return p
+    }
+
+    private fun spell(input: String) = input.trim().split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString("  ") { word ->
+        val core = word.trimEnd { !it.isLetterOrDigit() }
+        val tail = word.substring(core.length)
+        val letters = core.filter { it.isLetterOrDigit() }.toList().joinToString(", ")
+        if (letters.isEmpty()) word
+        else letters + tail.ifEmpty { "," } + " " + word + (if (word.endsWith(".")) "" else ".")
+    }
+
+    private fun spellDialog() {
+        val input = EditText(this).apply { hint = "Example: Hello World"; minLines = 3; gravity = Gravity.TOP }
+        val box = column().apply { setPadding(dp(20), dp(8), dp(20), 0) }
+        box.addView(label("Note: this works well only with Latin script.", 14f, c("#B3261E", "#F2B8B5")))
+        box.addView(input)
+        AlertDialog.Builder(this).setTitle("Spell words").setView(box)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Done") { _, _ ->
+                val result = spell(input.text.toString())
+                if (result.isNotEmpty()) {
+                    val old = text.text.toString().trimEnd()
+                    text.setText(if (old.isEmpty()) result else "$old $result")
+                    text.setSelection(text.length())
+                }
+            }.show()
     }
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
-        requestWindowFeature(Window.FEATURE_NO_TITLE)
-        val dark = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-        val root = column().apply { setBackgroundColor(if (dark) Color.parseColor("#121212") else Color.WHITE) }
-        root.addView(TextView(this).apply {
-            this.text = "Repeat Reader"
-            textSize = 22f
-            setTextColor(Color.WHITE)
-            setBackgroundColor(teal)
-            setPadding(dp(20), dp(16), dp(20), dp(16))
-        })
-        val tabs = row()
+        val root = column()
+        val top = row().apply { setPadding(dp(20), dp(8), dp(12), dp(4)) }
+        top.addView(label("Repeat Reader", 22f), LinearLayout.LayoutParams(0, -2, 1f))
+        val themes = listOf("Auto", "Light", "Dark")
+        val theme = prefs.getInt("theme", 0)
+        top.addView(button("◐ ${themes[theme]}") {
+            prefs.edit().putInt("theme", (theme + 1) % 3).apply()
+            recreate()
+        }, -2, dp(44))
+        top.addView(button("ⓘ") { startActivity(Intent(this, AboutActivity::class.java)) },
+            LinearLayout.LayoutParams(dp(44), dp(44)).apply { leftMargin = dp(8) })
+        root.addView(top)
+
+        val tabs = row().apply { setPadding(dp(12), dp(4), dp(12), dp(4)) }
         root.addView(tabs)
-        val pages = List(3) { column().apply { setPadding(dp(16), dp(12), dp(16), dp(12)) } }
+        val pages = List(3) { column().apply { setPadding(dp(16), dp(8), dp(16), dp(8)) } }
         val holder = column()
         pages.forEach { holder.addView(it) }
         root.addView(ScrollView(this).apply { addView(holder) }, LinearLayout.LayoutParams(-1, 0, 1f))
         val tabViews = mutableListOf<TextView>()
         fun select(n: Int) {
             currentFocus?.clearFocus()
+            prefs.edit().putInt("tab", n).apply()
             pages.forEachIndexed { i, v -> v.visibility = if (i == n) View.VISIBLE else View.GONE }
-            tabViews.forEachIndexed { i, v -> v.setTextColor(if (i == n) teal else Color.GRAY) }
-        }
-        listOf("TEXT", "PLAYBACK", "VOICE").forEachIndexed { i, name ->
-            val v = TextView(this).apply {
-                this.text = name
-                textSize = 15f
-                gravity = Gravity.CENTER
-                setPadding(0, dp(14), 0, dp(14))
-                setOnClickListener { select(i) }
+            tabViews.forEachIndexed { i, v ->
+                v.background = shape(if (i == n) surface else Color.TRANSPARENT, 28)
+                v.setTextColor(if (i == n) teal else ink)
             }
+        }
+        listOf("Text", "Playback", "Voice").forEachIndexed { i, name ->
+            val v = label(name).apply { gravity = Gravity.CENTER; setPadding(0, dp(10), 0, dp(10)); setOnClickListener { select(i) } }
             tabViews.add(v)
             tabs.addView(v, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        select(0)
+        select(prefs.getInt("tab", 0))
 
-        text = EditText(this).apply { minLines = 10; gravity = Gravity.TOP; hint = "বাংলা / English text likhun" }
+        text = EditText(this).apply { minLines = 9; gravity = Gravity.TOP; hint = "Type or paste your text" }
         text.setText(prefs.getString("text", ""))
-        card(pages[0], "Text").addView(text)
+        val textCard = card(pages[0], "Text")
+        textCard.addView(text)
+        textCard.addView(button("Add spelled words") { spellDialog() }, -1, dp(48))
 
         count = EditText(this).apply { inputType = InputType.TYPE_CLASS_NUMBER; textSize = 22f }
         count.setText(prefs.getString("count", "20"))
@@ -148,20 +236,38 @@ class MainActivity : Activity() {
         val engineBox = Spinner(this)
         card(pages[2], "TTS engine").addView(engineBox)
         voiceBox = Spinner(this)
-        card(pages[2], "Language / Voice").addView(voiceBox)
-        speed = param(pages[2], "Speed", 0.25, 3.0, 0.05, prefs.getFloat("speed", 1f).toDouble())
+        card(pages[2], "Voice").addView(voiceBox)
+        speed = param(pages[2], "Voice speed", 0.25, 3.0, 0.05, prefs.getFloat("speed", 1f).toDouble())
         pitch = param(pages[2], "Pitch", 0.5, 2.0, 0.05, prefs.getFloat("pitch", 1f).toDouble())
+        pages[2].addView(button("Reset speed and pitch") { speed.set(1.0); pitch.set(1.0) }, -1, dp(48))
         clear = button("") {
             send("stop")
             cacheDir.listFiles()?.forEach { it.deleteRecursively() }
             showCache()
         }
-        pages[2].addView(clear)
+        pages[2].addView(clear, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(8) })
 
         val bottom = column().apply { setPadding(dp(16), dp(6), dp(16), dp(10)) }
-        val status = TextView(this).apply { this.text = PlayerService.status; textSize = 18f; setPadding(0, 0, 0, dp(6)) }
+        val status = label(PlayerService.status, 17f)
         bottom.addView(status)
-        val controls = row()
+
+        PlayerService.rate = prefs.getFloat("rate", 1f)
+        val rateRow = row()
+        val rateText = label("")
+        fun setRate(v: Float) {
+            PlayerService.rate = (Math.round(v * 20) / 20f).coerceIn(0.5f, 2f)
+            rateText.text = String.format(Locale.US, "Playback speed %.2f×", PlayerService.rate)
+            PlayerService.applyRate?.invoke()
+        }
+        setRate(PlayerService.rate)
+        rateRow.addView(rateText, LinearLayout.LayoutParams(0, -2, 1f))
+        rateRow.addView(button("−") { setRate(PlayerService.rate - 0.05f) }, dp(48), dp(40))
+        rateRow.addView(button("+") { setRate(PlayerService.rate + 0.05f) },
+            LinearLayout.LayoutParams(dp(48), dp(40)).apply { leftMargin = dp(6); rightMargin = dp(6) })
+        rateRow.addView(button("Reset") { setRate(1f) }, -2, dp(40))
+        bottom.addView(rateRow)
+
+        val controls = row().apply { setPadding(0, dp(8), 0, 0) }
         lateinit var pause: Button
         fun pauseLabel() { pause.text = if (PlayerService.status == "Paused") "⏯ Resume" else "⏸ Pause" }
         pause = button("") { send(if (PlayerService.status == "Paused") "resume" else "pause") }
@@ -171,13 +277,7 @@ class MainActivity : Activity() {
         }
         bottom.addView(controls)
         root.addView(bottom)
-
-        root.setOnApplyWindowInsetsListener { v, insets ->
-            val b = insets.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.ime())
-            v.setPadding(b.left, b.top, b.right, b.bottom)
-            insets
-        }
-        setContentView(root)
+        show(root)
         PlayerService.listener = { status.text = PlayerService.status; pauseLabel(); showCache() }
 
         engine = prefs.getString("engine", "").orEmpty()
@@ -212,11 +312,11 @@ class MainActivity : Activity() {
         tts = TextToSpeech(this, { result ->
             window.decorView.post {
                 if (wanted != engine) return@post
-                if (result != TextToSpeech.SUCCESS) toast("Engine start holo na")
+                if (result != TextToSpeech.SUCCESS) toast("The TTS engine failed to start")
                 val found = runCatching { tts?.voices?.map { it.name to it.locale.toLanguageTag() } }
                     .getOrNull().orEmpty().sortedBy { it.second }
-                voices = listOf("", "lang:bn-BD", "lang:en-US") + found.map { it.first }
-                val names = listOf("Engine default", "Bangla (bn-BD)", "English (en-US)") +
+                voices = listOf("") + found.map { it.first }
+                val names = listOf("Engine default") +
                     found.map { "${it.second} · ${it.first}" }
                 fill(voiceBox, names, voices.indexOf(voice)) { voice = voices[it] }
             }
@@ -225,9 +325,9 @@ class MainActivity : Activity() {
 
     private fun play() {
         val s = text.text.toString().trim()
-        if (s.isEmpty()) return toast("Age text likhun")
-        if (s.length > TextToSpeech.getMaxSpeechInputLength()) return toast("Text onek boro, choto korun")
-        if (engine.isEmpty()) return toast("Kono TTS engine pawa jay ni")
+        if (s.isEmpty()) return toast("Please enter some text")
+        if (s.length > TextToSpeech.getMaxSpeechInputLength()) return toast("The text is too long. Please shorten it")
+        if (engine.isEmpty()) return toast("No TTS engine was found")
         save()
         startForegroundService(Intent(this, PlayerService::class.java).setAction("play")
             .putExtra("text", s).putExtra("engine", engine).putExtra("voice", voice)
@@ -244,7 +344,7 @@ class MainActivity : Activity() {
     }
     private fun save() = prefs.edit().putString("text", text.text.toString()).putString("engine", engine)
         .putString("voice", voice).putString("count", count.text.toString()).putFloat("gapS", gap.value.toFloat())
-        .putFloat("speed", speed.value.toFloat()).putFloat("pitch", pitch.value.toFloat()).apply()
+        .putFloat("speed", speed.value.toFloat()).putFloat("pitch", pitch.value.toFloat()).putFloat("rate", PlayerService.rate).apply()
 
     override fun onResume() { super.onResume(); showCache() }
     override fun onPause() { save(); super.onPause() }
