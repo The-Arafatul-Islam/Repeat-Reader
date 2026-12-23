@@ -15,14 +15,14 @@
 ## Screenshots
 
 <p align="center">
-  <img src="screenshots/1.png" width="30%" alt="Text tab">
-  <img src="screenshots/2.png" width="30%" alt="Playback settings">
-  <img src="screenshots/3.png" width="30%" alt="Voice settings">
+  <img src="screenshots/1.png" width="250" alt="Text tab">
+  <img src="screenshots/2.png" width="250" alt="Playback settings">
+  <img src="screenshots/3.png" width="250" alt="Voice settings">
 </p>
 <p align="center">
-  <img src="screenshots/4.png" width="30%" alt="Spelling tool">
-  <img src="screenshots/5.png" width="30%" alt="Notification controls">
-  <img src="screenshots/6.png" width="30%" alt="Dark theme">
+  <img src="screenshots/4.png" width="250" alt="Spelling tool">
+  <img src="screenshots/5.png" width="250" alt="Notification controls">
+  <img src="screenshots/6.png" width="250" alt="Dark theme">
 </p>
 
 ## Why Repeat Reader?
