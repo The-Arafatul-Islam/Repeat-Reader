@@ -21,6 +21,8 @@ class App : Application() {
 class PlayerService : Service() {
     companion object {
         var status = "Ready"
+        var rate = 1f
+        var applyRate: (() -> Unit)? = null
         var listener: (() -> Unit)? = null
     }
 
@@ -59,6 +61,7 @@ class PlayerService : Service() {
             override fun onCustomAction(action: String, extras: Bundle?) = finish("Stopped")
         })
         session.isActive = true
+        applyRate = { if (player?.isPlaying == true) setRate() }
         getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel("play", "Playback", NotificationManager.IMPORTANCE_LOW))
     }
@@ -97,13 +100,13 @@ class PlayerService : Service() {
 
     private fun synth(result: Int, text: String, voice: String, newKey: String, my: Int) {
         val t = tts ?: return
-        if (result != TextToSpeech.SUCCESS) return finish("Error: TTS engine start holo na")
+        if (result != TextToSpeech.SUCCESS) return finish("Error: the TTS engine failed to start")
         if (voice.startsWith("lang:")) {
             if (t.setLanguage(Locale.forLanguageTag(voice.drop(5))) < 0)
-                return finish("Error: ei language engine-e nei")
+                return finish("Error: the engine does not support this language")
         } else if (voice.isNotEmpty()) {
             val v = t.voices?.firstOrNull { it.name == voice }
-                ?: return finish("Error: voice pawa jay ni")
+                ?: return finish("Error: the selected voice was not found")
             t.voice = v
         }
         t.setSpeechRate(speed)
@@ -114,7 +117,7 @@ class PlayerService : Service() {
                 handler.post {
                     if (my != gen) return@post
                     generating = false
-                    if (file.length() <= 44) return@post finish("Error: audio file faka")
+                    if (file.length() <= 44) return@post finish("Error: the generated audio is empty")
                     key = newKey
                     tts?.shutdown()
                     tts = null
@@ -123,11 +126,11 @@ class PlayerService : Service() {
             }
             @Deprecated("Deprecated in Java")
             override fun onError(id: String?) {
-                handler.post { if (my == gen) finish("Error: audio generate holo na") }
+                handler.post { if (my == gen) finish("Error: audio generation failed") }
             }
         })
         if (t.synthesizeToFile(text, Bundle(), file, "u$my") != TextToSpeech.SUCCESS)
-            finish("Error: synthesizeToFile fail")
+            finish("Error: could not start audio generation")
     }
 
     private fun load() {
@@ -138,7 +141,7 @@ class PlayerService : Service() {
                 setDataSource(file.path)
                 prepare()
                 setOnCompletionListener { completed() }
-                setOnErrorListener { _, _, _ -> finish("Error: audio play holo na"); true }
+                setOnErrorListener { _, _, _ -> finish("Error: audio playback failed"); true }
             }
         } catch (e: Exception) {
             key = ""
@@ -153,7 +156,13 @@ class PlayerService : Service() {
         val p = player ?: return
         wake.acquire()
         p.start()
+        setRate()
         update(progress())
+    }
+
+    private fun setRate() {
+        val p = player ?: return
+        runCatching { p.playbackParams = p.playbackParams.setSpeed(rate) }
     }
 
     private fun completed() {
@@ -242,6 +251,7 @@ class PlayerService : Service() {
     }
 
     override fun onDestroy() {
+        applyRate = null
         reset()
         session.release()
         super.onDestroy()
