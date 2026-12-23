@@ -165,7 +165,7 @@ class MainActivity : Base() {
         val letters = core.filter { it.isLetterOrDigit() }.toList().joinToString(", ")
         if (letters.isEmpty()) word
         else letters + tail.ifEmpty { "," } + " " + word + (if (word.endsWith(".")) "" else ".")
-    }
+    }.let { if (it.isEmpty()) it else ".$it" }
 
     private fun spellDialog() {
         val input = EditText(this).apply { hint = "Example: Hello World"; minLines = 3; gravity = Gravity.TOP }
@@ -269,10 +269,10 @@ class MainActivity : Base() {
 
         val controls = row().apply { setPadding(0, dp(8), 0, 0) }
         lateinit var pause: Button
-        fun pauseLabel() { pause.text = if (PlayerService.status == "Paused") "⏯ Resume" else "⏸ Pause" }
+        fun pauseLabel() { pause.text = if (PlayerService.status == "Paused") "Resume" else "Pause" }
         pause = button("") { send(if (PlayerService.status == "Paused") "resume" else "pause") }
         pauseLabel()
-        listOf(button("▶ Play") { play() }, pause, button("⏹ Stop") { send("stop") }).forEach {
+        listOf(button("Play") { play() }, pause, button("Stop") { send("stop") }).forEach {
             controls.addView(it, LinearLayout.LayoutParams(0, dp(56), 1f).apply { setMargins(dp(3), 0, dp(3), 0) })
         }
         bottom.addView(controls)
