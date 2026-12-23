@@ -27,8 +27,8 @@ jobs:
           R=src/main/res
           mkdir -p $R/drawable-nodpi $R/drawable $R/mipmap-anydpi $R/values
           cp icon.png $R/drawable-nodpi/icon_art.png
-          echo '<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/icon_art" android:inset="19%" />' > $R/drawable/icon_fg.xml
-          echo '<resources><color name="icon_bg">#00796B</color></resources>' > $R/values/icon.xml
+          echo '<inset xmlns:android="http://schemas.android.com/apk/res/android" android:drawable="@drawable/icon_art" android:inset="16.7%" />' > $R/drawable/icon_fg.xml
+          echo '<resources><color name="icon_bg">#00000000</color></resources>' > $R/values/icon.xml
           echo '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android"><background android:drawable="@color/icon_bg"/><foreground android:drawable="@drawable/icon_fg"/></adaptive-icon>' > $R/mipmap-anydpi/ic_launcher.xml
       - run: gradle assembleRelease --no-daemon
       - name: Publish release
