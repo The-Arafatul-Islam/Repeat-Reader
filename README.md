@@ -77,7 +77,7 @@ Repeat Reader does not request internet permission, has no ads and no tracking. 
 
 Fork the repository, then open **Actions → Build APK → Run workflow**. The APK appears under **Releases**.
 
-> **Signing note:** the signing key in this repository is public, so someone else could sign an APK with it. Install only from this repository's Releases page.
+Before the first build, add two repository secrets under **Settings → Secrets and variables → Actions**: `KEYSTORE_BASE64` (your PKCS12 keystore with alias `app`, Base64 encoded) and `KEY_PASSWORD`. The keystore is never stored in the repository.
 
 ## Credits
 
