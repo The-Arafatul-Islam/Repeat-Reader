@@ -14,10 +14,10 @@ android {
     }
     signingConfigs {
         create("fixed") {
-            storeFile = file("app.keystore")
-            storePassword = "android"
+            storeFile = file("release.keystore")
+            storePassword = System.getenv("KEY_PASSWORD")
             keyAlias = "app"
-            keyPassword = "android"
+            keyPassword = System.getenv("KEY_PASSWORD")
         }
     }
     buildTypes { release { signingConfig = signingConfigs.getByName("fixed") } }
